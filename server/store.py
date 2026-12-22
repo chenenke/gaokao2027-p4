@@ -178,8 +178,10 @@ class Store:
             bank[fname] = rows
         return bank
 
-    def save_bank(self, bank):
+    def save_bank(self, bank, only=None):
         for fname, _ in QUOTA:
+            if only and fname != only:
+                continue
             p = self.bank_path(fname)
             tmp = p + ".tmp"
             rows = bank[fname]
@@ -243,7 +245,7 @@ class Store:
             fname = next((f for f, s in SUBJECTS.items() if s == clean["subject"]), None) or "english.json"
             clean["subject"] = clean["subject"] or SUBJECTS[fname]
             bank[fname].append(clean)
-        self.save_bank(bank)
+        self.save_bank(bank, only=fname)
         return clean
 
     def delete_card(self, cid):
@@ -252,7 +254,7 @@ class Store:
             for i, r in enumerate(rows):
                 if r.get("id") == cid:
                     removed = rows.pop(i)
-                    self.save_bank(bank)
+                    self.save_bank(bank, only=fname)
                     return removed
         return None
 
