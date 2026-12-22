@@ -73,6 +73,17 @@ static const char *jstr(cJSON *obj, const char *key)
     return cJSON_IsString(v) ? cJSON_GetStringValue(v) : "";
 }
 
+/* Attach the device token if configured; never log its value. */
+static void apply_token_header(esp_http_client_handle_t client)
+{
+    char token[128] = { 0 };
+    study_store_get_token(token, sizeof(token));
+    if (!token[0]) return;
+    char auth[160];
+    snprintf(auth, sizeof(auth), "Bearer %s", token);
+    esp_http_client_set_header(client, "Authorization", auth);
+}
+
 static esp_err_t http_get_json(const char *url, char *buf, size_t cap)
 {
     esp_http_client_config_t cfg = {
@@ -82,6 +93,7 @@ static esp_err_t http_get_json(const char *url, char *buf, size_t cap)
     };
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
     if (!client) return ESP_ERR_NO_MEM;
+    apply_token_header(client);
     /* Use streaming API: perform() consumes the response body before we can read it. */
     esp_err_t e = esp_http_client_open(client, 0);
     if (e == ESP_OK) {
@@ -190,6 +202,7 @@ esp_err_t content_post_progress(const char *date_str, const char *card_id)
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
     if (!client) return ESP_ERR_NO_MEM;
     esp_http_client_set_header(client, "Content-Type", "application/json");
+    apply_token_header(client);
     esp_http_client_set_post_field(client, body, (int)strlen(body));
     esp_err_t e = esp_http_client_perform(client);
     if (e == ESP_OK) ESP_LOGI(TAG, "progress POST %s -> %d", card_id,

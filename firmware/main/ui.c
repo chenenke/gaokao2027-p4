@@ -35,7 +35,8 @@ static lv_obj_t *s_days = NULL, *s_status = NULL, *s_bar = NULL;
 static lv_obj_t *s_badge = NULL, *s_counter = NULL;
 static lv_obj_t *s_front = NULL, *s_phonetic = NULL, *s_meaning = NULL, *s_extra = NULL, *s_tip = NULL;
 static lv_obj_t *s_mastered_lbl = NULL, *s_got_btn = NULL, *s_got_lbl = NULL;
-static lv_obj_t *s_ssid_ta = NULL, *s_pass_ta = NULL, *s_url_ta = NULL, *s_cfg_status = NULL;
+static lv_obj_t *s_ssid_ta = NULL, *s_pass_ta = NULL, *s_url_ta = NULL;
+static lv_obj_t *s_token_ta = NULL, *s_cfg_status = NULL;
 
 static daily_content_t s_content = { 0 };
 static int s_idx = 0;
@@ -242,6 +243,12 @@ static void on_kb_event(lv_event_t *e)
             wifi_mgr_connect(lv_textarea_get_text(s_ssid_ta), lv_textarea_get_text(s_pass_ta));
         } else if (ta == s_url_ta) {
             study_store_set_url(lv_textarea_get_text(s_url_ta));
+            extern void app_request_reload(void);
+            app_request_reload();
+        } else if (ta == s_token_ta) {
+            study_store_set_token(lv_textarea_get_text(s_token_ta));
+            extern void app_request_reload(void);
+            app_request_reload();
         }
         if (s_cfg_status) lv_label_set_text(s_cfg_status, "已保存，正在重新获取今日内容…");
         lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
@@ -253,8 +260,8 @@ static void focus_ta(lv_obj_t *ta)
     static lv_obj_t *kb = NULL;
     if (!kb) {
         kb = lv_keyboard_create(s_settings);
-        lv_obj_set_size(kb, W, 240);
-        lv_obj_set_pos(kb, 0, H - 240);
+        lv_obj_set_size(kb, W, 210);
+        lv_obj_set_pos(kb, 0, H - 210);
         lv_obj_add_event_cb(kb, on_kb_event, LV_EVENT_ALL, NULL);
     }
     lv_keyboard_set_textarea(kb, ta);
@@ -318,28 +325,33 @@ static void build_settings(void)
     lv_obj_set_style_bg_color(s_settings, lv_color_hex(C_BG), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_remove_flag(s_settings, LV_OBJ_FLAG_SCROLLABLE);
 
-    make_label(s_settings, "设置 · 网络与内容源", &lv_font_cjk_28, C_GOLD, 40, 26, 600);
-    char buf[128];
+    make_label(s_settings, "设置 · 网络与内容源", &lv_font_cjk_28, C_GOLD, 40, 12, 600);
+    char buf[160];
     study_store_get_ssid(buf, sizeof(buf));
-    make_label(s_settings, "WiFi 名称（SSID）", &lv_font_cjk_20, C_MUTED, 40, 90, 400);
-    s_ssid_ta = make_textarea(s_settings, buf, 40, 120, 460);
+    make_label(s_settings, "WiFi 名称（SSID）", &lv_font_cjk_20, C_MUTED, 40, 56, 400);
+    s_ssid_ta = make_textarea(s_settings, buf, 40, 82, 460);
 
     study_store_get_pass(buf, sizeof(buf));
-    make_label(s_settings, "WiFi 密码", &lv_font_cjk_20, C_MUTED, 40, 180, 400);
-    s_pass_ta = make_textarea(s_settings, buf, 40, 210, 460);
+    make_label(s_settings, "WiFi 密码", &lv_font_cjk_20, C_MUTED, 40, 138, 400);
+    s_pass_ta = make_textarea(s_settings, buf, 40, 164, 460);
     lv_textarea_set_password_mode(s_pass_ta, false);   /* visible so you can check typos */
 
     study_store_get_url(buf, sizeof(buf));
-    make_label(s_settings, "内容网址（留空则用内置题库）", &lv_font_cjk_20, C_MUTED, 40, 270, 700);
-    s_url_ta = make_textarea(s_settings, buf, 40, 300, 940);
+    make_label(s_settings, "内容网址（留空则用内置题库）", &lv_font_cjk_20, C_MUTED, 40, 220, 700);
+    s_url_ta = make_textarea(s_settings, buf, 40, 246, 940);
+
+    study_store_get_token(buf, sizeof(buf));
+    make_label(s_settings, "访问令牌 Token（与服务端一致；留空则不校验）",
+               &lv_font_cjk_20, C_MUTED, 40, 302, 900);
+    s_token_ta = make_textarea(s_settings, buf, 40, 328, 940);
 
     s_cfg_status = make_label(s_settings, "点输入框可弹出屏幕键盘；完成后按勾保存",
-                              &lv_font_cjk_20, C_MUTED, 40, 360, 940);
+                              &lv_font_cjk_20, C_MUTED, 40, 392, 940);
 
-    make_button(s_settings, "重新获取", 40, 410, 180, 56, C_BLUE, on_reload);
-    make_button(s_settings, "校准时间", 240, 410, 180, 56, C_BLUE, on_sync_time);
-    make_button(s_settings, "清除记录", 440, 410, 180, 56, C_RED, on_clear_progress);
-    make_button(s_settings, "返回", 760, 410, 220, 56, C_BLUE, on_back);
+    make_button(s_settings, "重新获取", 40, 440, 180, 56, C_BLUE, on_reload);
+    make_button(s_settings, "校准时间", 240, 440, 180, 56, C_BLUE, on_sync_time);
+    make_button(s_settings, "清除记录", 440, 440, 180, 56, C_RED, on_clear_progress);
+    make_button(s_settings, "返回", 760, 440, 220, 56, C_BLUE, on_back);
 }
 
 esp_err_t ui_init(void)
@@ -348,24 +360,24 @@ esp_err_t ui_init(void)
     lv_obj_set_style_bg_color(s_main, lv_color_hex(C_BG), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_remove_flag(s_main, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* Header: compact band with breathing room above its bottom edge */
+    /* Header: title near top, generous gap to its bottom edge (the divider line) */
     lv_obj_t *hdr = lv_obj_create(s_main);
     lv_obj_set_pos(hdr, 0, 0);
-    lv_obj_set_size(hdr, W, 62);
+    lv_obj_set_size(hdr, W, 70);
     lv_obj_set_style_bg_color(hdr, lv_color_hex(C_HEADER), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(hdr, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_radius(hdr, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    make_label(hdr, "2027 高考倒计时 · 每日精读", &lv_font_cjk_28, C_GOLD, 28, 10, 620);
-    s_status = make_label(hdr, "启动中…", &lv_font_cjk_20, C_MUTED, 680, 14, 320);
+    make_label(hdr, "2027 高考倒计时 · 每日精读", &lv_font_cjk_28, C_GOLD, 28, 8, 620);
+    s_status = make_label(hdr, "启动中…", &lv_font_cjk_20, C_MUTED, 680, 12, 320);
     lv_obj_set_style_text_align(s_status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     /* Countdown band: small caption left, day count + unit centered */
     make_label(s_main, "距离 2027 年 6 月 7 日高考还有",
-               &lv_font_cjk_20, C_MUTED, 40, 122, 560);
+               &lv_font_cjk_20, C_MUTED, 40, 128, 560);
 
     lv_obj_t *cd_center = lv_obj_create(s_main);
-    lv_obj_set_pos(cd_center, 0, 76);
-    lv_obj_set_size(cd_center, W, 106);
+    lv_obj_set_pos(cd_center, 0, 86);
+    lv_obj_set_size(cd_center, W, 96);
     lv_obj_set_style_bg_opa(cd_center, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(cd_center, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_all(cd_center, 0, LV_PART_MAIN | LV_STATE_DEFAULT);

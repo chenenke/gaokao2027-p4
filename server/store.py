@@ -94,6 +94,28 @@ class Store:
                 json.dump(data, f, ensure_ascii=False, indent=2)
             os.replace(tmp, self.admin_file)
 
+    # ---------------- device token ----------------
+
+    def get_device_token(self, env_override=None):
+        """Return the effective device token, or '' when validation is disabled."""
+        if env_override is not None and env_override:
+            return env_override
+        cfg = self.load_admin()
+        return str(cfg.get("device_token") or "")
+
+    def set_device_token(self, value, env_override=None):
+        if env_override:
+            raise ValueError("device token is fixed by GAOKAO_DEVICE_TOKEN env var")
+        token = str(value or "").strip()
+        if not token:
+            token = ""
+        elif len(token) < 6 or len(token) > 128 or not all(32 <= ord(c) < 127 for c in token):
+            raise ValueError("token must be 6..128 printable ASCII characters")
+        cfg = self.load_admin()
+        cfg["device_token"] = token
+        self.save_admin(cfg)
+        return token
+
     # ---------------- audit ----------------
 
     def audit(self, action, detail=""):

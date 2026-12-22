@@ -89,6 +89,14 @@ static void serial_task(void *arg)
             study_store_set_url(line + 4);
             printf("url set: %s\n", line + 4);
             app_request_reload();
+        } else if (strncmp(line, "token ", 6) == 0) {
+            study_store_set_token(line + 6);
+            printf("token set (len=%d)\n", (int)strlen(line + 6));
+            app_request_reload();
+        } else if (strcmp(line, "token") == 0) {
+            study_store_set_token("");
+            printf("token cleared\n");
+            app_request_reload();
         } else if (strncmp(line, "time ", 5) == 0) {
             int y, mo, d, h, mi, s;
             if (sscanf(line + 5, "%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &s) == 6) {
@@ -101,14 +109,16 @@ static void serial_task(void *arg)
             study_store_clear_progress();
             printf("progress cleared\n");
         } else if (strcmp(line, "status") == 0) {
-            char url[160] = { 0 }, ssid[64] = { 0 };
+            char url[160] = { 0 }, ssid[64] = { 0 }, tok[128] = { 0 };
             study_store_get_url(url, sizeof(url));
             study_store_get_ssid(ssid, sizeof(ssid));
-            printf("wifi=%s(%s) synced=%d url=%s mastered=%d\n",
+            study_store_get_token(tok, sizeof(tok));
+            printf("wifi=%s(%s) synced=%d url=%s token=%s mastered=%d\n",
                    ssid, wifi_mgr_connected() ? "up" : "down",
-                   wifi_mgr_time_synced(), url, study_store_mastered_count());
+                   wifi_mgr_time_synced(), url, tok[0] ? "set" : "none",
+                   study_store_mastered_count());
         } else if (strcmp(line, "help") == 0) {
-            printf("commands: wifi <ssid> <pass> | url <http://...> | time YYYY-MM-DD HH:MM:SS | reload | clear | status\n");
+            printf("commands: wifi <ssid> <pass> | url <http://...> | token <value> | time YYYY-MM-DD HH:MM:SS | reload | clear | status\n");
         }
     }
 }

@@ -274,17 +274,40 @@ async function loadDevices(){
 
 async function loadSystem(){
   const log = await api('/api/admin/audit');
+  const tk = await api('/api/admin/device-token');
   const trs = log.map(a=>`<tr><td>${esc(a.ts)}</td><td><span class="badge">${esc(a.action)}</span></td><td>${esc(a.detail)}</td></tr>`).join('');
+  const tokRow = tk.env_override
+    ? `<p class="muted">当前令牌由环境变量 <code>GAOKAO_DEVICE_TOKEN</code> 指定，无法在后台修改。可在板子「设置 → 访问令牌 Token」里填入相同值。</p>`
+    : `<div class="toolbar">
+        <input id="dtv" value="${esc(tk.token)}" placeholder="6~128 位字母数字，留空则关闭校验">
+        <button class="gold" onclick="saveDeviceToken('set')">保存令牌</button>
+        <button onclick="saveDeviceToken('generate')">随机生成</button>
+        <button onclick="saveDeviceToken('clear')">关闭校验</button>
+      </div>`;
   $('tab-system').innerHTML = `<h2>系统</h2>
+    <div class="panel"><h3>设备访问令牌 <span class="badge">${tk.enabled?'已启用':'未启用'}</span></h3>
+      <p class="muted">启用后，板子读取每日内容和上报「会了」都需携带 <code>Authorization: Bearer &lt;令牌&gt;</code>；
+      在 ESP32-P4 的「设置 → 访问令牌 Token」填入同一串即可。留空则关闭校验（兼容旧固件）。/health 始终公开。</p>
+      ${tokRow}</div>
     <div class="panel"><h3>修改管理员密码</h3><div class="toolbar">
       <input id="np1" type="password" placeholder="新密码（至少 6 位）"><input id="np2" type="password" placeholder="再输一次"><button class="gold" onclick="changePw()">更新密码</button></div>
       <p class="muted">修改后所有已登录会话会立即失效。线上部署请配合 HTTPS（Caddy / Nginx）使用。</p></div>
-    <div class="panel"><h3>设备端接口（固件保持不变）</h3>
+    <div class="panel"><h3>设备端接口</h3>
       <pre>GET  /content/YYYY-MM-DD.json   每日 8 张卡
 GET  /content/index.json         内容目录
 POST /progress                   {"date":"...","id":"...","client":"..."}
-GET  /health                     健康检查</pre></div>
+GET  /health                     健康检查（无需令牌）
+全部接口（除 /health）在启用令牌后需请求头 Authorization: Bearer &lt;令牌&gt;</pre></div>
     <div class="panel"><h3>操作日志（最近 ${log.length} 条）</h3><div style="overflow:auto"><table><thead><tr><th>时间</th><th>操作</th><th>详情</th></tr></thead><tbody>${trs||'<tr><td colspan="3" class="muted">暂无</td></tr>'}</tbody></table></div></div>`;
+}
+async function saveDeviceToken(action){
+  const body = {action};
+  if(action==='set') body.token = $('dtv').value;
+  try{
+    const r = await api('/api/admin/device-token',{method:'POST',body});
+    toast(r.enabled?'设备令牌已保存，请把相同令牌填到板子设置页':'设备令牌校验已关闭');
+    loadSystem();
+  }catch(e){toast(e.message,true);}
 }
 async function changePw(){
   const a=$('np1').value,b=$('np2').value;

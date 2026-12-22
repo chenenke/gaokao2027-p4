@@ -5,7 +5,7 @@
 Zero third-party dependencies (Python 3.8+ stdlib only). Works on a LAN for the
 ESP32-P4 desk clock and is ready for online deployment behind Caddy/Nginx.
 
-Device API (unchanged, public):
+Device API (optional Bearer token when GAOKAO_DEVICE_TOKEN / admin token is set):
     GET  /content/YYYY-MM-DD.json   daily 8-card study payload
     GET  /content/index.json        catalogue
     POST /progress                  {"date": "...", "id": "...", "client": "..."}
@@ -20,11 +20,14 @@ Admin console:
 Run:
     python server/serve.py [--port 8765] [--bind 0.0.0.0] [--data-dir PATH]
 Env:
-    GAOKAO_ADMIN_PASSWORD, GAOKAO_DATA_DIR, GAOKAO_BANK_DIR, GAOKAO_CONTENT_DIR
+    GAOKAO_ADMIN_PASSWORD, GAOKAO_DEVICE_TOKEN, GAOKAO_DATA_DIR,
+    GAOKAO_BANK_DIR, GAOKAO_CONTENT_DIR
 """
 import argparse
+import hmac
 import json
 import os
+import secrets
 from datetime import datetime
 import socket
 import sys
@@ -107,6 +110,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "unauthorized"}, 401)
         return False
 
+    def device_token_ok(self):
+        """Validate device token when enabled; disabled -> public (legacy LAN)."""
+        expected = self.server.device_token
+        if not expected:
+            return True
+        auth = self.headers.get("Authorization", "")
+        supplied = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
+        if not supplied:
+            supplied = self.headers.get("X-Device-Token", "").strip()
+        return hmac.compare_digest(supplied, expected)
+
+    def require_device_token(self):
+        if self.device_token_ok():
+            return True
+        self.send_json({"error": "device token required"}, 401)
+        return False
+
     def cookie_header(self, token, max_age=SESSION_TTL):
         parts = ["%s=%s" % (COOKIE_NAME, token), "HttpOnly", "Path=/", "SameSite=Strict",
                  "Max-Age=%d" % max_age]
@@ -123,6 +143,8 @@ class Handler(BaseHTTPRequestHandler):
         store = self.server.store
 
         if path in ("/", "/index.html"):
+            if not self.require_device_token():
+                return
             mastered = {r.get("id") for r in store.read_progress() if r.get("id")}
             idx = store.index()
             return self.send_json({
@@ -143,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_html(ADMIN_HTML)
 
         if path.startswith("/content/"):
+            if not self.require_device_token():
+                return
             name = os.path.basename(path)
             if not name.endswith(".json") or "/" in name or ".." in name:
                 return self.send_json({"error": "bad path"}, 400)
@@ -164,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/progress":
+            if not self.require_device_token():
+                return
             return self.on_progress()
         if path.startswith("/api/admin/"):
             return self.admin_call("POST", path)
@@ -185,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Device-Token")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -251,6 +277,12 @@ class Handler(BaseHTTPRequestHandler):
             data = store.export_progress_csv(q1("date") or None, q1("device") or None)
             return self.send_bytes(data, "text/csv; charset=utf-8",
                                    headers={"Content-Disposition": 'attachment; filename="progress.csv"'})
+        if path == "/api/admin/device-token":
+            return self.send_json({
+                "token": self.server.device_token,
+                "enabled": bool(self.server.device_token),
+                "env_override": bool(self.server.env_device_token),
+            })
         if path == "/api/admin/devices":
             return self.send_json(store.device_stats())
         if path == "/api/admin/audit":
@@ -292,6 +324,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": str(e)}, 400)
             store.audit("change_password", ip)
             return self.send_json({"ok": True})
+
+        if path == "/api/admin/device-token" and method == "POST":
+            action = str(body.get("action") or "set")
+            try:
+                if action == "generate":
+                    new_token = secrets.token_urlsafe(18)
+                    store.set_device_token(new_token, self.server.env_device_token)
+                    self.server.device_token = new_token
+                elif action == "clear":
+                    store.set_device_token("", self.server.env_device_token)
+                    self.server.device_token = ""
+                else:
+                    new_token = store.set_device_token(body.get("token"),
+                                                       self.server.env_device_token)
+                    self.server.device_token = new_token
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, 400)
+            store.audit("device_token_" + action, "enabled=%s" % bool(self.server.device_token))
+            return self.send_json({
+                "token": self.server.device_token,
+                "enabled": bool(self.server.device_token),
+                "env_override": bool(self.server.env_device_token),
+            })
 
         if path == "/api/admin/generate" and method == "POST":
             try:
@@ -343,7 +398,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "not found"}, 404)
 
 
-def build_server(bind, port, data_dir, bank_dir, content_dir, admin_password):
+def build_server(bind, port, data_dir, bank_dir, content_dir, admin_password, device_token=None):
     store = Store(ROOT, data_dir, bank_dir, content_dir)
     auth = Auth(store, admin_password)
 
@@ -354,6 +409,8 @@ def build_server(bind, port, data_dir, bank_dir, content_dir, admin_password):
     srv = Server((bind, port), Handler)
     srv.store = store
     srv.auth = auth
+    srv.env_device_token = device_token or ""
+    srv.device_token = store.get_device_token(srv.env_device_token)
     return srv
 
 
@@ -365,10 +422,11 @@ def main():
     ap.add_argument("--bank-dir", default=os.environ.get("GAOKAO_BANK_DIR", os.path.join(ROOT, "bank")))
     ap.add_argument("--content-dir", default=os.environ.get("GAOKAO_CONTENT_DIR", os.path.join(ROOT, "content")))
     ap.add_argument("--admin-password", default=os.environ.get("GAOKAO_ADMIN_PASSWORD"))
+    ap.add_argument("--device-token", default=os.environ.get("GAOKAO_DEVICE_TOKEN"))
     args = ap.parse_args()
 
     srv = build_server(args.bind, args.port, args.data_dir, args.bank_dir,
-                       args.content_dir, args.admin_password)
+                       args.content_dir, args.admin_password, args.device_token)
     print("Gaokao 2027 content server on http://%s:%d" % (local_ip(), args.port), flush=True)
     print("Device URL: http://%s:%d" % (local_ip(), args.port), flush=True)
     print("Admin URL : http://%s:%d/admin" % (local_ip(), args.port), flush=True)
