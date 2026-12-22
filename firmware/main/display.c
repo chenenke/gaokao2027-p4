@@ -121,3 +121,37 @@ esp_err_t display_init(void)
     ESP_LOGI(TAG, "W700 1024x600 DSI 48MHz/400Mbps ready");
     return ESP_OK;
 }
+
+/* Serial diagnostic: dump the active RGB565 framebuffer as
+ * "FB <w> <h> <stride>\n" + raw bytes + "SUM <checksum>\n".
+ * LVGL is locked so the picture cannot tear mid-transfer. */
+void display_dump_fb(void)
+{
+    if (!s_lv_disp) {
+        printf("FB ERR\n");
+        return;
+    }
+    lvgl_port_lock(0);
+    esp_log_level_set("*", ESP_LOG_NONE);
+    lv_draw_buf_t *db = lv_display_get_buf_active(s_lv_disp);
+    if (!db || !db->data) {
+        esp_log_level_set("*", ESP_LOG_INFO);
+        lvgl_port_unlock();
+        printf("FB ERR\n");
+        return;
+    }
+    int w = (int)lv_display_get_horizontal_resolution(s_lv_disp);
+    int h = (int)lv_display_get_vertical_resolution(s_lv_disp);
+    uint32_t stride = db->header.stride;
+    size_t n = (size_t)stride * (size_t)h;
+    printf("FB %d %d %u\n", w, h, (unsigned)stride);
+    fflush(stdout);
+    fwrite(db->data, 1, n, stdout);
+    fflush(stdout);
+    uint32_t sum = 0;
+    for (size_t i = 0; i < n; i += 16) sum += db->data[i];
+    printf("SUM %u\n", (unsigned)sum);
+    fflush(stdout);
+    esp_log_level_set("*", ESP_LOG_INFO);
+    lvgl_port_unlock();
+}

@@ -59,7 +59,7 @@ th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);verti
 th{color:var(--muted);font-weight:600;white-space:nowrap}
 tr:hover td{background:#ffffff08}
 td .act{display:flex;gap:6px}
-td .act button{padding:4px 9px;font-size:12px}
+td .act button{padding:4px 9px;font-size:12px;white-space:nowrap}
 .badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#0e2144;color:var(--gold);font-size:11px}
 .bar{height:8px;background:#0e2144;border-radius:99px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--gold)}

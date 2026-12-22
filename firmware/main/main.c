@@ -103,6 +103,12 @@ static void serial_task(void *arg)
                 wifi_mgr_set_time(y, mo, d, h, mi, s);
                 printf("time set\n");
             } else printf("usage: time YYYY-MM-DD HH:MM:SS\n");
+        } else if (strcmp(line, "shot") == 0) {
+            display_dump_fb();
+        } else if (strcmp(line, "settings") == 0) {
+            lvgl_port_lock(0);
+            ui_open_settings();
+            lvgl_port_unlock();
         } else if (strcmp(line, "reload") == 0) {
             app_request_reload();
         } else if (strcmp(line, "clear") == 0) {
@@ -118,7 +124,7 @@ static void serial_task(void *arg)
                    wifi_mgr_time_synced(), url, tok[0] ? "set" : "none",
                    study_store_mastered_count());
         } else if (strcmp(line, "help") == 0) {
-            printf("commands: wifi <ssid> <pass> | url <http://...> | token <value> | time YYYY-MM-DD HH:MM:SS | reload | clear | status\n");
+            printf("commands: wifi <ssid> <pass> | url <http://...> | token <value> | time YYYY-MM-DD HH:MM:SS | reload | clear | status | shot | settings\n");
         }
     }
 }
