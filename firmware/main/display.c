@@ -142,7 +142,9 @@ void display_dump_fb(void)
     }
     int w = (int)lv_display_get_horizontal_resolution(s_lv_disp);
     int h = (int)lv_display_get_vertical_resolution(s_lv_disp);
-    uint32_t stride = db->header.stride;
+    /* RGB565 full-frame buffer is tightly packed; header.stride is not
+     * reliable for this LVGL 9.6 / esp_lvgl_port DSI buffer. */
+    uint32_t stride = (uint32_t)w * 2;
     size_t n = (size_t)stride * (size_t)h;
     printf("FB %d %d %u\n", w, h, (unsigned)stride);
     fflush(stdout);
