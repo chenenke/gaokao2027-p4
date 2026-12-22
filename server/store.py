@@ -182,8 +182,15 @@ class Store:
         for fname, _ in QUOTA:
             p = self.bank_path(fname)
             tmp = p + ".tmp"
+            rows = bank[fname]
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(bank[fname], f, ensure_ascii=False, indent=2)
+                f.write("[\n")
+                for i, r in enumerate(rows):
+                    f.write("  " + json.dumps(r, ensure_ascii=False, separators=(",", ":")))
+                    if i + 1 < len(rows):
+                        f.write(",")
+                    f.write("\n")
+                f.write("]\n")
             os.replace(tmp, p)
 
     def all_cards(self):
