@@ -19,3 +19,6 @@ docs/serial_verify.log
 .idea/
 .DS_Store
 Thumbs.db
+
+docs/_chrome_tmp/
+docs/_*_tmp.py
