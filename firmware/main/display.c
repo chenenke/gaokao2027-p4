@@ -122,9 +122,10 @@ esp_err_t display_init(void)
     return ESP_OK;
 }
 
-/* Serial diagnostic: dump the active RGB565 framebuffer as
- * "FB <w> <h> <stride>\n" + raw bytes + "SUM <checksum>\n".
- * LVGL is locked so the picture cannot tear mid-transfer. */
+/* Serial diagnostic: dump the panel's DPI framebuffer as hex-encoded RLE
+ * ("FB <w> <h> <stride> RLEHEX\n", one "%04x%04x" (run,value) per line,
+ * then "SUM <pixels>\n"). Text only, so USB CDC newline translation cannot
+ * corrupt the stream; LVGL is locked so the picture cannot tear. */
 void display_dump_fb(void)
 {
     if (!s_lv_disp) {
@@ -133,8 +134,11 @@ void display_dump_fb(void)
     }
     lvgl_port_lock(0);
     esp_log_level_set("*", ESP_LOG_NONE);
-    lv_draw_buf_t *db = lv_display_get_buf_active(s_lv_disp);
-    if (!db || !db->data) {
+    /* The panel's DPI framebuffer is what the LCD actually scans out;
+     * lv_display_get_buf_active() is only a partial-refresh draw buffer. */
+    void *fb0 = NULL;
+    esp_err_t e = esp_lcd_dpi_panel_get_frame_buffer(s_panel, 1, &fb0);
+    if (e != ESP_OK || !fb0) {
         esp_log_level_set("*", ESP_LOG_INFO);
         lvgl_port_unlock();
         printf("FB ERR\n");
@@ -142,17 +146,27 @@ void display_dump_fb(void)
     }
     int w = (int)lv_display_get_horizontal_resolution(s_lv_disp);
     int h = (int)lv_display_get_vertical_resolution(s_lv_disp);
-    /* RGB565 full-frame buffer is tightly packed; header.stride is not
-     * reliable for this LVGL 9.6 / esp_lvgl_port DSI buffer. */
     uint32_t stride = (uint32_t)w * 2;
-    size_t n = (size_t)stride * (size_t)h;
-    printf("FB %d %d %u\n", w, h, (unsigned)stride);
+    const uint16_t *px = (const uint16_t *)fb0;
+    size_t total = (size_t)w * (size_t)h;
+    printf("FB %d %d %u RLEHEX\n", w, h, (unsigned)stride);
+    char out[512];
+    size_t o = 0;
+    for (size_t i = 0; i < total; ) {
+        uint16_t v = px[i];
+        size_t run = 1;
+        while (i + run < total && run < 65535 && px[i + run] == v) run++;
+        if (o + 16 > sizeof(out)) {
+            fwrite(out, 1, o, stdout);
+            o = 0;
+        }
+        o += (size_t)snprintf(out + o, sizeof(out) - o, "%04x%04x\n",
+                              (unsigned)run, (unsigned)v);
+        i += run;
+    }
+    if (o) fwrite(out, 1, o, stdout);
     fflush(stdout);
-    fwrite(db->data, 1, n, stdout);
-    fflush(stdout);
-    uint32_t sum = 0;
-    for (size_t i = 0; i < n; i += 16) sum += db->data[i];
-    printf("SUM %u\n", (unsigned)sum);
+    printf("SUM %u\n", (unsigned)total);
     fflush(stdout);
     esp_log_level_set("*", ESP_LOG_INFO);
     lvgl_port_unlock();
