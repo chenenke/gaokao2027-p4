@@ -49,12 +49,12 @@ def cstr(s):
 def generate():
     bank = load_bank()
     os.makedirs(CONTENT_DIR, exist_ok=True)
-    # clean old dated files
-    for fn in os.listdir(CONTENT_DIR):
-        if len(fn) == 15 and fn.endswith(".json") and fn[:4].isdigit():
-            os.remove(os.path.join(CONTENT_DIR, fn))
-
+    # Overwrite in place; only remove stale dates outside the target window.
     days = (TARGET - START).days + 1
+    expected = {(START + timedelta(days=d)).isoformat() for d in range(days)}
+    for fn in os.listdir(CONTENT_DIR):
+        if fn.endswith(".json") and fn != "index.json" and fn[:-5] not in expected:
+            os.remove(os.path.join(CONTENT_DIR, fn))
     index = {
         "version": 1,
         "target": TARGET.isoformat(),

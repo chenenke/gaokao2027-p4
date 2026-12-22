@@ -1,0 +1,20 @@
+services:
+  gaokao2027:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    container_name: gaokao2027
+    restart: unless-stopped
+    ports:
+      - "${GAOKAO_PORT:-8765}:8765"
+    environment:
+      # 首次启动若不设置，会在容器日志中打印随机管理员密码
+      GAOKAO_ADMIN_PASSWORD: ${GAOKAO_ADMIN_PASSWORD:-}
+      GAOKAO_DATA_DIR: /data
+      # 经 Caddy / Nginx 提供 HTTPS 时设为 1
+      GAOKAO_COOKIE_SECURE: ${GAOKAO_COOKIE_SECURE:-0}
+    volumes:
+      - ./data:/data
+      - ../bank:/app/bank
+      - ../content:/app/content
+      - ../firmware/main/content_builtin.h:/app/firmware/main/content_builtin.h
