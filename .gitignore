@@ -22,3 +22,5 @@ Thumbs.db
 
 docs/_chrome_tmp/
 docs/_*_tmp.py
+
+.git-rewrite/
