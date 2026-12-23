@@ -35,7 +35,7 @@ esp_err_t board_init_ldo(void)
     };
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(s_ldo_bus, &dev, &s_ldo_dev), TAG, "ldo dev");
 
-    /* Same power-up sequence as Waveshare's esp_lcd_dsi driver (B_w700_7c). */
+    /* Same power-up sequence as Waveshare's esp_lcd_dsi driver. */
     ldo_write(0xc0, 0x01);
     ldo_write(0xc2, 0x01);
     ldo_write(0xac, 0x01);

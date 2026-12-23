@@ -1,6 +1,6 @@
 # 2027 高考倒计时 · 每日精读（ESP32-P4-Nano + 7 寸触摸屏）
 
-一块微雪 **ESP32-P4-Nano** 配 **W700BH018I-30Z 7 寸 MIPI 触摸屏**（1024×600，JD9165BA + GT911）做的桌面高考倒计时与每日学习卡片机：
+一块微雪 **ESP32-P4-Nano** 配 **某宝「乐康显示」W700BH018I-30Z 7 寸 MIPI 触摸屏**（1024×600，JD9165BA + GT911）做的桌面高考倒计时与每日学习卡片机：
 
 - **倒计时**：常显距 2027-06-07 的大号天数，带总进度条；连上 WiFi 后自动 SNTP 校时。
 - **每日内容**：按当天日期从网址 `GET /content/YYYY-MM-DD.json` 拉取 8 张精读卡（英语 2、语文 1、地理 1、数学 2、物理 1、化学 1），涵盖高频词、名句默写、文言实虚词、概念、公式、定理定律、化学方程式与解题规律。
@@ -8,7 +8,7 @@
 - **离线可用**：固件内置全部 140 张卡（与线上每日轮换算法完全一致），没设网址或断网时照常使用。
 - **设置页**：屏幕键盘输入 WiFi 名称/密码、内容网址、访问令牌 Token；也可串口命令配置。
 
-> 私有仓库与线上部署：GitHub Pages 不能直接托管私有仓库，所以配套了零依赖的 `server/serve.py` + Web 管理后台，局域网和线上 VPS / Docker / Caddy HTTPS 均可直接使用。详见 `docs/服务端部署与管理后台.md`。
+> 自带内容服务：不依赖 GitHub Pages 或第三方云，零第三方依赖的 Python 标准库 `server/serve.py` + Web 管理后台，局域网和线上 VPS / Docker / Caddy HTTPS 均可直接使用。详见 `docs/服务端部署与管理后台.md`。
 
 > 注意：Nano 板载 ESP32-C6 从机仅支持 **2.4 GHz WiFi**，SSID 不能填 `xxx_5G`。联网成功或 SNTP 校时完成、以及每天跨零点时，固件会自动重新拉取当天内容。
 
@@ -42,8 +42,8 @@ python server/serve.py --port 8765
 完整三件套（新板必须烧全，不要只烧 app）：
 
 ```powershell
-$py = "C:/Espressif/tools/python/v6.1.1/venv/Scripts/python.exe"
-$b  = "D:/hardware/esp32p4nano/gaokao2027-p4/firmware/build"
+$py = "python"
+$b  = ".\firmware\build"
 & $py -m esptool --chip esp32p4 --port COM6 --baud 460800 --no-stub `
   --before default-reset --after hard-reset write-flash `
   --flash-mode dio --flash-freq 80m --flash-size 16MB `
@@ -68,6 +68,7 @@ status                      # 只显示 token=set / none，不回显明文
 reload
 time 2026-12-22 14:30:00
 clear
+shot                        # 串口抓取当前屏幕帧缓冲（RLEHEX 文本，配合 esp32-fbshot 解码成 PNG）
 help
 ```
 
@@ -88,7 +89,7 @@ python firmware/components/fonts/gen_fonts.py
 
 | 项 | 值 |
 |---|---|
-| 屏 | W700BH018I-30Z / JD9165BA，1024×600 RGB565，2-lane MIPI-DSI |
+| 屏 | 某宝「乐康显示」W700BH018I-30Z / JD9165BA，1024×600 RGB565，2-lane MIPI-DSI |
 | DPI / DSI | 48 MHz / 400 Mbps（带宽下限 384 Mbps； IDF 6.1 下 50/51 MHz 会触发 hfp 补偿出黑线） |
 | 触摸 | GT911，I2C0，SDA=GPIO7 / SCL=GPIO8，400 kHz，0x5D 优先、0x14 备用 |
 | 背光 | Nano 板载 I2C LDO 0x45 寄存器 0x96（I2C1，100 kHz） |
@@ -96,3 +97,13 @@ python firmware/components/fonts/gen_fonts.py
 | 复位 | GPIO23 |
 
 详见 `docs/硬件与驱动.md`。
+
+## 相关开源项目
+
+- **[esp32-fbshot](https://github.com/chenenke/esp32-fbshot)**：从本项目抽出来的串口屏摄组件（ESP-IDF 组件 `components/fbshot/` + 纯标准库 RLEHEX→PNG 解码器）。本固件的 `shot` 命令与之使用同一套帧缓冲抓图协议，其他 ESP32 / ESP32-P4 屏项目可直接复用，不用再为截图头疼。
+- 固件依赖 [ESP-IDF 6.1](https://github.com/espressif/esp-idf)、[LVGL 9](https://github.com/lvgl/lvgl) 及 ESP-IDF 组件仓库中的 `esp_lvgl_port` / `esp_lcd_touch_gt911` / `esp_wifi_remote` / `esp_hosted` / `cjson`（组件清单见 `firmware/main/idf_component.yml`，由 IDF 组件管理器自动拉取）。
+- 服务端与题库生成脚本仅使用 Python 标准库，不引入任何第三方包。
+
+## 许可与字体
+
+项目代码使用 MIT 许可证，见 `LICENSE`；字库来源与第三方组件许可说明见 `NOTICE.md`。

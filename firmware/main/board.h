@@ -1,6 +1,6 @@
 /* board.h -- Waveshare ESP32-P4-Nano + W700BH018I-30Z (7" 1024x600 MIPI-DSI)
  *
- * Proven display constants from B_w700_7c:
+ * Proven display constants on the W700 7-inch panel:
  *   DPI 48 MHz (IDF 6.1 exact clock, no hfp compensation),
  *   DSI 2 lanes x 400 Mbps (bandwidth floor 48*16/2 = 384 Mbps),
  *   JD9165BA init sequence from the vendor's esp_lcd_jd9165 component,

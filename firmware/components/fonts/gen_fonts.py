@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """Generate LVGL 9 CJK fonts for the Gaokao 2027 P4 firmware.
 
-Requires: npx lv_font_conv 1.5.x, Windows fonts simhei.ttf + segoeui.ttf + seguisym.ttf.
+Requires: npx lv_font_conv 1.5.x, Windows fonts simhei.ttf + segoeui.ttf + seguisym.ttf
+(or set GAOKAO_FONT_CJK / GAOKAO_FONT_LATIN / GAOKAO_FONT_SYMBOL to open-licensed TTFs).
 Run: python firmware/components/fonts/gen_fonts.py
 
 Character coverage is harvested from bank/*.json, content/*.json, firmware C
@@ -23,10 +24,10 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 OUT = os.path.dirname(os.path.abspath(__file__))
-FONTS_DIR = r"C:\Windows\Fonts"
-SIMHEI = os.path.join(FONTS_DIR, "simhei.ttf")
-SEGOEUI = os.path.join(FONTS_DIR, "segoeui.ttf")
-SEGUISYM = os.path.join(FONTS_DIR, "seguisym.ttf")
+FONTS_DIR = os.environ.get("GAOKAO_FONT_DIR", r"C:\Windows\Fonts")
+SIMHEI = os.environ.get("GAOKAO_FONT_CJK", os.path.join(FONTS_DIR, "simhei.ttf"))
+SEGOEUI = os.environ.get("GAOKAO_FONT_LATIN", os.path.join(FONTS_DIR, "segoeui.ttf"))
+SEGUISYM = os.environ.get("GAOKAO_FONT_SYMBOL", os.path.join(FONTS_DIR, "seguisym.ttf"))
 FONT_ORDER = [SIMHEI, SEGOEUI, SEGUISYM]
 
 UI_TEXT = (
